@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Document Upload Dashboard</title>
+<style>
+    /* Body styling */
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(to right, #f0f2f5, #e9ecef);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        min-height: 100vh;
+        padding: 40px 20px;
+        color: #343a40;
+    }
+
+    h2 {
+        color: #495057;
+        margin-bottom: 30px;
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        font-size: 28px;
+    }
+
+    /* File input */
+    input[type="file"] {
+        padding: 12px;
+        border: 2px dashed #6c757d;
+        border-radius: 10px;
+        background-color: #f8f9fa;
+        cursor: pointer;
+        transition: 0.3s all ease;
+        margin-bottom: 20px;
+    }
+
+    input[type="file"]:hover {
+        background-color: #e9ecef;
+        border-color: #495057;
+    }
+
+    /* Upload Button */
+    button {
+        background-color: #0d6efd;
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        font-size: 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: 0.3s all ease;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        margin-bottom: 30px;
+    }
+
+    button:hover {
+        background-color: #0b5ed7;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 10px rgba(0,0,0,0.15);
+    }
+    result {
+    background-color: #d1e7dd;
+    border-left: 6px solid #0f5132;
+    min-height: 150px;
+    max-height: 400px; /* scrollable height */
+    display: block;
+    overflow-y: auto; /* enable vertical scroll */
+    padding: 12px;
+    white-space: pre-wrap; /* preserves new lines */
+    word-wrap: break-word;
+    font-family: monospace; /* makes text neat */
+}
+
+    /* Section styling */
+    .section {
+        width: 100%;
+        max-width: 500px;
+        background-color: #ffffff;
+        border-radius: 12px;
+        padding: 20px 25px;
+        margin-bottom: 20px;
+        box-shadow: 0 6px 15px rgba(0,0,0,0.05);
+        position: relative;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .section:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+    }
+
+    .section h3 {
+        margin-top: 0;
+        font-size: 18px;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+    }
+
+    /* Icon animations */
+    .section h3 .icon {
+        display: inline-block;
+        margin-right: 10px;
+        font-size: 20px;
+        animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.2); opacity: 0.6; }
+    }
+
+    /* Loader spinner */
+    .spinner {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border: 3px solid rgba(0,0,0,0.2);
+        border-top-color: #0d6efd;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-left: 10px;
+        vertical-align: middle;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    /* Status and result text boxes */
+    #status, #result {
+        font-size: 16px;
+        padding: 12px;
+        border-radius: 8px;
+        color: #212529;
+    }
+
+    #status {
+        background-color: #fff3cd;
+        border-left: 6px solid #ffe066;
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+    }
+
+    #result {
+        background-color: #d1e7dd;
+        border-left: 6px solid #0f5132;
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+    }
+</style>
+</head>
+<body>
+
+<h2>📤 Upload Document</h2>
+
+<input type="file" id="file"/>
+<button onclick="upload()">Upload</button>
+
+<div class="section">
+    <h3>Status <span class="icon">⚡</span></h3>
+    <p id="status">No file uploaded yet</p>
+</div>
+
+<div class="section">
+    <h3>Result <span class="icon">🏆</span></h3>
+    <p id="result">Result will appear here</p>
+</div>
+
+<script>
+let jobId = null;
+
+async function upload() {
+    const file = document.getElementById("file").files[0];
+    if(!file){
+        alert("Please select a file first!");
+        return;
+    }
+
+    const data = new FormData();
+    data.append("file", file);
+
+    document.getElementById("status").innerHTML = "Uploading... <span class='spinner'></span>";
+    document.getElementById("result").innerText = "";
+
+    const res = await fetch("http://127.0.0.1:8000/upload", {
+        method: "POST",
+        body: data
+    });
+
+    const json = await res.json();
+    jobId = json.job_id;
+
+    checkStatus();
+}
+
+async function checkStatus() {
+    const interval = setInterval(async () => {
+        const res = await fetch(`http://127.0.0.1:8000/status/${jobId}`);
+        const json = await res.json();
+
+        if(json.status === "processing") {
+            document.getElementById("status").innerHTML = "Processing... <span class='spinner'></span>";
+        } else if(json.status === "completed") {
+            clearInterval(interval);
+            document.getElementById("status").innerHTML = "Completed ✅";
+            getResult();
+        } else {
+            document.getElementById("status").innerHTML = json.error || "Unknown status";
+            clearInterval(interval);
+        }
+
+    }, 1000);
+}
+
+async function getResult(){
+    const res = await fetch(`http://127.0.0.1:8000/result/${jobId}`);
+    const json = await res.json();
+
+    if(json.result){
+        document.getElementById("result").innerText = json.result;
+    } else {
+        document.getElementById("result").innerText = json.error || "No result";
+    }
+}
+</script>
+
+</body>
+</html>
